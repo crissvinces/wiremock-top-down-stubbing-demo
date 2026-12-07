@@ -1,0 +1,6 @@
+
+{
+  "paymentStatus": "REJECTED",
+  "transactionId": "TXN-10002",
+  "message": "Insufficient funds"
+}

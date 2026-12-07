@@ -1,0 +1,24 @@
+
+{
+  "name": "Payment Approved Stub",
+  "request": {
+    "method": "POST",
+    "url": "/payments",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": {
+          "expression": "$.product",
+          "equalTo": "Laptop"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "approved-response.json"
+  }
+}
+

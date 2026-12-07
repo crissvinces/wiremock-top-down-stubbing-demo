@@ -1,0 +1,23 @@
+
+{
+  "name": "Payment Rejected Stub",
+  "request": {
+    "method": "POST",
+    "url": "/payments",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": {
+          "expression": "$.product",
+          "equalTo": "Headphones"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 402,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "rejected-response.json"
+  }
+}

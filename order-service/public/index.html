@@ -1,0 +1,368 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WireMock - Integration Testing Demo</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 35px;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: #f1f5f9;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        header {
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            margin-bottom: 8px;
+            font-size: 30px;
+        }
+
+        header p, .muted {
+            color: #94a3b8;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin-top: 0;
+        }
+
+        .scenario {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: 0;
+            padding: 11px 16px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            background: #334155;
+        }
+
+        .success {
+            background: #14532d;
+            color: #86efac;
+        }
+
+        .failure {
+            background: #7f1d1d;
+            color: #fecaca;
+        }
+
+        pre {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #cbd5e1;
+        }
+
+        .activity {
+            border-bottom: 1px solid #334155;
+            padding: 12px 0;
+        }
+
+        @media (max-width: 700px) {
+            body {
+                padding: 18px;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <h1>WireMock Integration Testing</h1>
+        <p>Top-Down Integration Testing Demonstration</p>
+        <span class="status">WireMock Demo Environment</span>
+    </header>
+
+    <div class="grid">
+        <section class="card">
+            <h2>Order Service</h2>
+            <p class="muted">Higher-level service that processes customer orders.</p>
+            <p id="orderHealth">Checking service...</p>
+        </section>
+
+        <section class="card">
+            <h2>WireMock</h2>
+            <p class="muted">Simulates the external Payment Service.</p>
+            <p id="wiremockHealth">Checking WireMock...</p>
+        </section>
+    </div>
+
+    <section class="card">
+        <h2>Test Payment Scenarios</h2>
+        <p class="muted">
+            Select a product to send an order through the Order Service.
+            WireMock will simulate the payment response.
+        </p>
+
+        <div class="grid">
+            <div>
+                <h3>Laptop - $850</h3>
+                <p class="muted">Expected payment: APPROVED</p>
+                <button onclick="testOrder('Laptop', 850)">Test Laptop</button>
+            </div>
+
+            <div>
+                <h3>Headphones - $100</h3>
+                <p class="muted">Expected payment: REJECTED</p>
+                <button onclick="testOrder('Headphones', 100)">Test Headphones</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Latest Test Result</h2>
+        <p id="resultStatus" class="status">Waiting for a test</p>
+        <pre id="result">Select a product to start the integration test.</pre>
+    </section>
+
+    <section class="card">
+        <div class="scenario">
+            <div>
+                <h2>WireMock Activity</h2>
+                <p class="muted">Mappings and requests registered by WireMock.</p>
+            </div>
+            <button onclick="refreshActivity()">Refresh</button>
+        </div>
+
+        <h3>Configured Stubs</h3>
+        <pre id="mappings">Loading mappings...</pre>
+
+        <h3>Request Journal</h3>
+        <div id="requests">Loading requests...</div>
+    </section>
+
+</div>
+
+<script>
+    async function checkServices() {
+        try {
+            await fetch("/health");
+            document.getElementById("orderHealth").innerHTML =
+                '<span class="status success">Order Service Online</span>';
+        } catch {
+            document.getElementById("orderHealth").textContent =
+                "Order Service unavailable";
+        }
+
+        try {
+            const response = await fetch("/wiremock/admin/mappings");
+            const data = await response.json();
+
+            document.getElementById("wiremockHealth").innerHTML =
+                `<span class="status success">WireMock Online - ${data.meta.total} mappings</span>`;
+        } catch {
+            document.getElementById("wiremockHealth").textContent =
+                "WireMock unavailable";
+        }
+    }
+
+    async function testOrder(product, amount) {
+        const buttons = document.querySelectorAll("button");
+        buttons.forEach(button => button.disabled = true);
+
+        document.getElementById("resultStatus").textContent = "Processing...";
+        document.getElementById("result").textContent =
+            `Sending ${product} order to Order Service...`;
+
+        try {
+            const response = await fetch("/orders", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ product, amount })
+            });
+
+            const data = await response.json();
+
+            document.getElementById("resultStatus").textContent =
+                `HTTP ${response.status} - ${data.orderStatus}`;
+
+            document.getElementById("resultStatus").className =
+                "status " + (response.ok ? "success" : "failure");
+
+            document.getElementById("result").textContent =
+                JSON.stringify(data, null, 2);
+
+            await refreshActivity();
+
+        } catch (error) {
+            document.getElementById("resultStatus").textContent = "Error";
+            document.getElementById("result").textContent = error.message;
+        } finally {
+            buttons.forEach(button => button.disabled = false);
+        }
+    }
+
+    
+async function refreshActivity() {
+    try {
+        const [mappingResponse, requestResponse] = await Promise.all([
+            fetch("/wiremock/admin/mappings"),
+            fetch("/wiremock/admin/requests")
+        ]);
+
+        if (!mappingResponse.ok || !requestResponse.ok) {
+            throw new Error("Could not retrieve WireMock data");
+        }
+
+        const mappings = await mappingResponse.json();
+        const requests = await requestResponse.json();
+
+        // Display configured stubs
+        document.getElementById("mappings").textContent =
+            mappings.mappings.map(mapping => {
+                const conditions = mapping.request.bodyPatterns || [];
+
+                const conditionText = conditions.map(condition => {
+                    const jsonPath = condition.matchesJsonPath;
+
+                    if (jsonPath) {
+                        return `${jsonPath.expression} = ${jsonPath.equalTo}`;
+                    }
+
+                    return "Custom matching condition";
+                }).join(", ");
+
+                return `${mapping.name}
+Request: ${mapping.request.method} ${mapping.request.url}
+Condition: ${conditionText || "No body condition"}
+Simulated response: HTTP ${mapping.response.status}`;
+            }).join("\n\n");
+
+        // Display requests registered by WireMock
+        const requestList = requests.requests || [];
+
+        document.getElementById("requests").innerHTML =
+            requestList.length
+                ? requestList.map(request => {
+                    let product = "Unknown product";
+
+                    try {
+                        const body = JSON.parse(request.request.body || "{}");
+                        product = body.product || product;
+                    } catch {
+                        product = "Invalid JSON body";
+                    }
+
+                    // Identify the configured mapping for this product
+                    const matchedMapping = mappings.mappings.find(mapping => {
+                        const conditions = mapping.request.bodyPatterns || [];
+
+                        return conditions.some(condition => {
+                            const jsonPath = condition.matchesJsonPath;
+
+                            return jsonPath &&
+                                jsonPath.expression === "$.product" &&
+                                jsonPath.equalTo === product;
+                        });
+                    });
+
+                    const matched = request.wasMatched === true;
+                    const status = request.responseDefinition?.status ?? "Unknown";
+
+                    const stubName = matched
+                        ? (matchedMapping?.name || "Matching stub")
+                        : "No matching stub";
+
+                    return `
+                        <div class="activity">
+                            <strong>${product}</strong>
+                            <p class="muted">
+                                ${request.request.method} ${request.request.url}
+                            </p>
+
+                            <p>
+                                <span class="status ${matched ? "success" : "failure"}">
+                                    ${matched ? "STUB MATCHED" : "NOT MATCHED"}
+                                </span>
+                            </p>
+
+                            <p><strong>Selected stub:</strong> ${stubName}</p>
+                            <p><strong>WireMock response:</strong> HTTP ${status}</p>
+
+                            <pre>${request.request.body || "No request body"}</pre>
+                        </div>
+                    `;
+                }).join("")
+                : '<p class="muted">No requests registered yet.</p>';
+
+    } catch (error) {
+        document.getElementById("mappings").textContent =
+            "Could not retrieve WireMock mappings.";
+
+        document.getElementById("requests").textContent =
+            error.message;
+    }
+}
+
+
+    checkServices();
+    refreshActivity();
+    setInterval(refreshActivity, 5000);
+</script>
+
+</body>
+</html>
